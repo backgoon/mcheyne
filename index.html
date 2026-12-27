@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>맥체인 성경읽기</title>
+<meta name="description" content="맥체인 성경읽기표를 하루 네 곳씩 체크하는 앱. 기록은 내 단말기에만 저장됩니다.">
+<meta name="theme-color" content="#55122b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="맥체인">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--cover:#55122b;--gold:#f0bf57;--bg:light-dark(#fff,#1a0c12);--ink:light-dark(#2a0f19,#f6e9ee);--sub:light-dark(#735561,#c3a3af);--line:light-dark(#e7d8de,#47283450);--cell:light-dark(#f8f1f4,#2c161f);--done:light-dark(#8c2148,#a93560);--now:light-dark(#fff2d2,#46331a)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Noto Sans KR',system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom));overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.in{max-width:720px;margin:auto;padding-inline:16px}
+h1,h2{font-family:'Gowun Batang',serif;margin:0;line-height:1.25}
+h2{font-size:22px}
+.btn{min-height:48px;padding:10px 18px;border-radius:10px;background:var(--cell);font-weight:700}
+.btn.main{background:var(--done);color:#fff}
+.sub{color:var(--sub);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+header{background:var(--cover);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 16px}
+header h1{font-size:18px}
+.big{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:2px 0 10px}
+#pct{font:700 48px/1.05 'Gowun Batang',serif;color:var(--gold)}
+#sum{text-align:right;font-size:14px;line-height:1.45}
+#sum b{font-size:16px}
+#edge{display:block;width:100%;height:58px}
+.warn{background:var(--gold);color:#2a0f19;padding:10px 0;font-size:15px}
+.warn a{color:inherit;font-weight:700}
+
+main{padding-top:20px}
+.day{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;text-align:center}
+.day button{width:48px;height:48px;border-radius:10px;background:var(--cell);font-size:22px}
+#cards{display:grid;gap:8px}
+.card{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:10px 16px;border-radius:12px;background:var(--cell);text-align:left;font-size:20px;font-weight:700}
+.card small{display:block;font-size:13px;font-weight:400;color:var(--sub);line-height:1.3}
+.tick{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--sub);display:grid;place-items:center}
+.tick svg{width:18px;stroke:#fff;fill:none;stroke-width:3;opacity:0}
+[aria-pressed=true]>.tick{background:var(--gold);border-color:var(--gold)}
+[aria-pressed=true]>.tick svg{opacity:1;stroke:#2a0f19}
+.card[aria-pressed=true]{background:var(--done);color:#fff}
+.card[aria-pressed=true] small{color:#ffdbe6}
+#all{width:100%;margin:10px 0 28px;min-height:56px;font-size:18px}
+.lh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 6px}
+.lh button{color:var(--done);font-weight:700;min-height:44px;font-size:15px}
+@media(prefers-color-scheme:dark){.lh button{color:var(--gold)}}
+
+.tools{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--line)}
+.seg{display:flex;background:var(--cell);border-radius:10px;padding:4px}
+.seg button{flex:1;min-height:44px;border-radius:8px;font-weight:700;font-size:15px}
+.seg [aria-pressed=true]{background:var(--done);color:#fff}
+#months{display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none}
+#months button{flex:none;min-width:52px;min-height:44px;border-radius:8px;font-size:15px;font-weight:500;background:linear-gradient(var(--gold),var(--gold)) 0 100%/var(--p) 4px no-repeat,var(--cell)}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:22px 0 6px;scroll-margin-top:118px}
+.mh button{min-height:44px;font-size:14px;font-weight:700;color:var(--sub);text-decoration:underline;text-underline-offset:3px}
+.row{display:grid;grid-template-columns:44px repeat(4,1fr) 44px;gap:4px;padding:3px 0;scroll-margin-top:180px}
+.row.now{background:var(--now);border-radius:10px;box-shadow:0 0 0 4px var(--now)}
+.row .d{font-weight:700;font-size:17px;line-height:1.15}
+.row .d small{display:block;font-size:13px;font-weight:400;color:var(--sub)}
+.c{min-height:52px;border-radius:8px;background:var(--cell);font-size:13px;line-height:1.25;padding:4px 1px}
+.c b{display:block;font-size:15px}
+.c[aria-pressed=true]{background:var(--done);color:#fff}
+.row .a{display:grid;place-items:center}
+.empty{padding:40px 0;text-align:center}
+
+.meter{display:grid;grid-template-columns:92px 1fr 76px;gap:10px;align-items:center;min-height:34px;font-size:15px}
+.meter i{height:10px;border-radius:5px;background:linear-gradient(var(--done),var(--done)) 0/var(--p) 100% no-repeat,var(--cell)}
+.meter span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#tm .meter{grid-template-columns:128px 1fr 56px}
+section{margin-bottom:34px}
+section h2{margin-bottom:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+input[type=date]{width:100%;min-height:48px;border:1px solid var(--sub);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px}
+
+nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav div{display:flex}
+nav button{flex:1;min-height:60px;font-weight:700;color:var(--sub);border-top:4px solid transparent}
+nav [aria-current=page]{color:var(--ink);border-color:var(--gold)}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;max-width:520px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#2a0f19;color:#fff;border-radius:12px;padding:6px 8px 6px 16px;min-height:52px;box-shadow:0 6px 24px #0006}
+#toast button{min-height:44px;padding:0 14px;color:var(--gold);font-weight:700;flex:none}
+dialog{width:min(440px,calc(100% - 32px));border:0;border-radius:16px;padding:22px 20px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#1a0c12b0}
+dialog p{margin:8px 0 16px;white-space:pre-line}
+#dopts{display:grid;gap:8px}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>맥체인 성경읽기</h1>
+  <div class="big"><div id="pct">0%</div><div id="sum"></div></div>
+  <canvas id="edge" role="img" aria-label="365일 진행 상황"></canvas>
+</div></header>
+<div id="kakao" class="warn" hidden><div class="in">카카오톡 안에서는 기록이 따로 저장되고 백업도 안 될 수 있어요. <a id="ext" href="#">크롬·사파리로 열기</a></div></div>
+<div id="nosave" class="warn" hidden><div class="in">이 브라우저에서는 기록을 저장할 수 없어요. 시크릿 모드인지 확인해 주세요.</div></div>
+
+<main class="in">
+<div id="v-today">
+  <div class="day"><button id="prev" aria-label="이전 날">‹</button><div><h2 id="dtitle"></h2><div class="sub" id="dsub"></div></div><button id="next" aria-label="다음 날">›</button></div>
+  <div id="cards"></div>
+  <button id="all" class="btn main"></button>
+  <div id="late"></div>
+</div>
+<div id="v-list" hidden>
+  <div class="tools"><div class="seg" id="seg"><button data-f="all">전체</button><button data-f="un">안읽음</button><button data-f="late">밀린 것</button></div><div id="months"></div></div>
+  <div id="list"></div>
+</div>
+<div id="v-more" hidden>
+  <section><h2>월별 진행</h2><div id="mm"></div></section>
+  <section><h2>읽기 줄기별 진행</h2><div id="tm"></div></section>
+  <section><h2>백업</h2>
+    <div class="sub">기록은 이 단말기의 브라우저에만 저장됩니다. 인터넷 사용 기록을 지우거나 폰을 바꾸면 사라지니 가끔 백업해 주세요.</div>
+    <div class="two"><button class="btn main" id="save">백업 파일 저장</button><button class="btn" id="load">백업 불러오기</button></div>
+    <button class="btn" id="share" style="width:100%;margin-top:8px" hidden>백업 파일 공유하기</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <div class="sub" id="last" style="margin-top:8px"></div></section>
+  <section><h2>시작일</h2><label class="sub" for="start">1일차(창세기 1장)를 읽는 날입니다. 바꿔도 읽음 기록은 그대로예요.</label><input type="date" id="start"></section>
+  <section><h2>새로 시작</h2><div class="sub" id="hist"></div><button class="btn" id="reset" style="margin-top:10px">읽음 기록 비우고 새 회독 시작</button></section>
+</div>
+</main>
+<nav aria-label="화면"><div class="in" style="padding:0"><button data-v="today">오늘</button><button data-v="list">전체표</button><button data-v="more">진행·백업</button></div></nav>
+<div id="toast" role="status" hidden><span></span><button>되돌리기</button></div>
+<dialog id="dlg"><h2 id="dt"></h2><p id="dp"></p><div id="dopts"></div></dialog>
+
+<script>
+{
+const BOOKS='창:창세기 출:출애굽기 레:레위기 민:민수기 신:신명기 수:여호수아 삿:사사기 룻:룻기 삼상:사무엘상 삼하:사무엘하 왕상:열왕기상 왕하:열왕기하 대상:역대상 대하:역대하 스:에스라 느:느헤미야 에:에스더 욥:욥기 시:시편 잠:잠언 전:전도서 아:아가 사:이사야 렘:예레미야 애:예레미야애가 겔:에스겔 단:다니엘 호:호세아 욜:요엘 암:아모스 옵:오바댜 욘:요나 미:미가 나:나훔 합:하박국 습:스바냐 학:학개 슥:스가랴 말:말라기 마:마태복음 막:마가복음 눅:누가복음 요:요한복음 행:사도행전 롬:로마서 고전:고린도전서 고후:고린도후서 갈:갈라디아서 엡:에베소서 빌:빌립보서 골:골로새서 살전:데살로니가전서 살후:데살로니가후서 딤전:디모데전서 딤후:디모데후서 딛:디도서 몬:빌레몬서 히:히브리서 약:야고보서 벧전:베드로전서 벧후:베드로후서 요일:요한일서 요이:요한이서 요삼:요한삼서 유:유다서 계:요한계시록';
+const PLAN=`창 1/마 1/스 1/행 1
+창 2/마 2/스 2/행 2
+창 3/마 3/스 3/행 3
+창 4/마 4/스 4/행 4
+창 5/마 5/스 5/행 5
+창 6/마 6/스 6/행 6
+창 7/마 7/스 7/행 7
+창 8/마 8/스 8/행 8
+창 9-10/마 9/스 9/행 9
+창 11/마 10/스 10/행 10
+창 12/마 11/느 1/행 11
+창 13/마 12/느 2/행 12
+창 14/마 13/느 3/행 13
+창 15/마 14/느 4/행 14
+창 16/마 15/느 5/행 15
+창 17/마 16/느 6/행 16
+창 18/마 17/느 7/행 17
+창 19/마 18/느 8/행 18
+창 20/마 19/느 9/행 19
+창 21/마 20/느 10/행 20
+창 22/마 21/느 11/행 21
+창 23/마 22/느 12/행 22
+창 24/마 23/느 13/행 23
+창 25/마 24/에 1/행 24
+창 26/마 25/에 2/행 25
+창 27/마 26/에 3/행 26
+창 28/마 27/에 4/행 27
+창 29/마 28/에 5/행 28
+창 30/막 1/에 6/롬 1
+창 31/막 2/에 7/롬 2
+창 32/막 3/에 8/롬 3
+창 33/막 4/에 9-10/롬 4
+창 34/막 5/욥 1/롬 5
+창 35-36/막 6/욥 2/롬 6
+창 37/막 7/욥 3/롬 7
+창 38/막 8/욥 4/롬 8
+창 39/막 9/욥 5/롬 9
+창 40/막 10/욥 6/롬 10
+창 41/막 11/욥 7/롬 11
+창 42/막 12/욥 8/롬 12
+창 43/막 13/욥 9/롬 13
+창 44/막 14/욥 10/롬 14
+창 45/막 15/욥 11/롬 15
+창 46/막 16/욥 12/롬 16
+창 47/눅 1:1-38/욥 13/고전 1
+창 48/눅 1:39-80/욥 14/고전 2
+창 49/눅 2/욥 15/고전 3
+창 50/눅 3/욥 16-17/고전 4
+출 1/눅 4/욥 18/고전 5
+출 2/눅 5/욥 19/고전 6
+출 3/눅 6/욥 20/고전 7
+출 4/눅 7/욥 21/고전 8
+출 5/눅 8/욥 22/고전 9
+출 6/눅 9/욥 23/고전 10
+출 7/눅 10/욥 24/고전 11
+출 8/눅 11/욥 25-26/고전 12
+출 9/눅 12/욥 27/고전 13
+출 10/눅 13/욥 28/고전 14
+출 11:1-12:21/눅 14/욥 29/고전 15
+출 12:22-51/눅 15/욥 30/고전 16
+출 13/눅 16/욥 31/고후 1
+출 14/눅 17/욥 32/고후 2
+출 15/눅 18/욥 33/고후 3
+출 16/눅 19/욥 34/고후 4
+출 17/눅 20/욥 35/고후 5
+출 18/눅 21/욥 36/고후 6
+출 19/눅 22/욥 37/고후 7
+출 20/눅 23/욥 38/고후 8
+출 21/눅 24/욥 39/고후 9
+출 22/요 1/욥 40/고후 10
+출 23/요 2/욥 41/고후 11
+출 24/요 3/욥 42/고후 12
+출 25/요 4/잠 1/고후 13
+출 26/요 5/잠 2/갈 1
+출 27/요 6/잠 3/갈 2
+출 28/요 7/잠 4/갈 3
+출 29/요 8/잠 5/갈 4
+출 30/요 9/잠 6/갈 5
+출 31/요 10/잠 7/갈 6
+출 32/요 11/잠 8/엡 1
+출 33/요 12/잠 9/엡 2
+출 34/요 13/잠 10/엡 3
+출 35/요 14/잠 11/엡 4
+출 36/요 15/잠 12/엡 5
+출 37/요 16/잠 13/엡 6
+출 38/요 17/잠 14/빌 1
+출 39/요 18/잠 15/빌 2
+출 40/요 19/잠 16/빌 3
+레 1/요 20/잠 17/빌 4
+레 2-3/요 21/잠 18/골 1
+레 4/시 1-2/잠 19/골 2
+레 5/시 3-4/잠 20/골 3
+레 6/시 5-6/잠 21/골 4
+레 7/시 7-8/잠 22/살전 1
+레 8/시 9/잠 23/살전 2
+레 9/시 10/잠 24/살전 3
+레 10/시 11-12/잠 25/살전 4
+레 11-12/시 13-14/잠 26/살전 5
+레 13/시 15-16/잠 27/살후 1
+레 14/시 17/잠 28/살후 2
+레 15/시 18/잠 29/살후 3
+레 16/시 19/잠 30/딤전 1
+레 17/시 20-21/잠 31/딤전 2
+레 18/시 22/전 1/딤전 3
+레 19/시 23-24/전 2/딤전 4
+레 20/시 25/전 3/딤전 5
+레 21/시 26-27/전 4/딤전 6
+레 22/시 28-29/전 5/딤후 1
+레 23/시 30/전 6/딤후 2
+레 24/시 31/전 7/딤후 3
+레 25/시 32/전 8/딤후 4
+레 26/시 33/전 9/딛 1
+레 27/시 34/전 10/딛 2
+민 1/시 35/전 11/딛 3
+민 2/시 36/전 12/몬 1
+민 3/시 37/아 1/히 1
+민 4/시 38/아 2/히 2
+민 5/시 39/아 3/히 3
+민 6/시 40-41/아 4/히 4
+민 7/시 42-43/아 5/히 5
+민 8/시 44/아 6/히 6
+민 9/시 45/아 7/히 7
+민 10/시 46-47/아 8/히 8
+민 11/시 48/사 1/히 9
+민 12-13/시 49/사 2/히 10
+민 14/시 50/사 3-4/히 11
+민 15/시 51/사 5/히 12
+민 16/시 52-54/사 6/히 13
+민 17-18/시 55/사 7/약 1
+민 19/시 56-57/사 8:1-9:7/약 2
+민 20/시 58-59/사 9:8-10:4/약 3
+민 21/시 60-61/사 10:5-34/약 4
+민 22/시 62-63/사 11-12/약 5
+민 23/시 64-65/사 13/벧전 1
+민 24/시 66-67/사 14/벧전 2
+민 25/시 68/사 15/벧전 3
+민 26/시 69/사 16/벧전 4
+민 27/시 70-71/사 17-18/벧전 5
+민 28/시 72/사 19-20/벧후 1
+민 29/시 73/사 21/벧후 2
+민 30/시 74/사 22/벧후 3
+민 31/시 75-76/사 23/요일 1
+민 32/시 77/사 24/요일 2
+민 33/시 78:1-37/사 25/요일 3
+민 34/시 78:38-72/사 26/요일 4
+민 35/시 79/사 27/요일 5
+민 36/시 80/사 28/요이 1
+신 1/시 81-82/사 29/요삼 1
+신 2/시 83-84/사 30/유 1
+신 3/시 85/사 31/계 1
+신 4/시 86-87/사 32/계 2
+신 5/시 88/사 33/계 3
+신 6/시 89/사 34/계 4
+신 7/시 90/사 35/계 5
+신 8/시 91/사 36/계 6
+신 9/시 92-93/사 37/계 7
+신 10/시 94/사 38/계 8
+신 11/시 95-96/사 39/계 9
+신 12/시 97-98/사 40/계 10
+신 13-14/시 99-101/사 41/계 11
+신 15/시 102/사 42/계 12
+신 16/시 103/사 43/계 13
+신 17/시 104/사 44/계 14
+신 18/시 105/사 45/계 15
+신 19/시 106/사 46/계 16
+신 20/시 107/사 47/계 17
+신 21/시 108-109/사 48/계 18
+신 22/시 110-111/사 49/계 19
+신 23/시 112-113/사 50/계 20
+신 24/시 114-115/사 51/계 21
+신 25/시 116/사 52/계 22
+신 26/시 117-118/사 53/마 1
+신 27:1-28:19/시 119:1-24/사 54/마 2
+신 28:20-68/시 119:25-48/사 55/마 3
+신 29/시 119:49-72/사 56/마 4
+신 30/시 119:73-96/사 57/마 5
+신 31/시 119:97-120/사 58/마 6
+신 32/시 119:121-144/사 59/마 7
+신 33-34/시 119:145-176/사 60/마 8
+수 1/시 120-122/사 61/마 9
+수 2/시 123-125/사 62/마 10
+수 3/시 126-128/사 63/마 11
+수 4/시 129-131/사 64/마 12
+수 5:1-6:5/시 132-134/사 65/마 13
+수 6:6-27/시 135-136/사 66/마 14
+수 7/시 137-138/렘 1/마 15
+수 8/시 139/렘 2/마 16
+수 9/시 140-141/렘 3/마 17
+수 10/시 142-143/렘 4/마 18
+수 11/시 144/렘 5/마 19
+수 12-13/시 145/렘 6/마 20
+수 14-15/시 146-147/렘 7/마 21
+수 16-17/시 148/렘 8/마 22
+수 18-19/시 149-150/렘 9/마 23
+수 20-21/행 1/렘 10/마 24
+수 22/행 2/렘 11/마 25
+수 23/행 3/렘 12/마 26
+수 24/행 4/렘 13/마 27
+삿 1/행 5/렘 14/마 28
+삿 2/행 6/렘 15/막 1
+삿 3/행 7/렘 16/막 2
+삿 4/행 8/렘 17/막 3
+삿 5/행 9/렘 18/막 4
+삿 6/행 10/렘 19/막 5
+삿 7/행 11/렘 20/막 6
+삿 8/행 12/렘 21/막 7
+삿 9/행 13/렘 22/막 8
+삿 10:1-11:11/행 14/렘 23/막 9
+삿 11:12-40/행 15/렘 24/막 10
+삿 12/행 16/렘 25/막 11
+삿 13/행 17/렘 26/막 12
+삿 14/행 18/렘 27/막 13
+삿 15/행 19/렘 28/막 14
+삿 16/행 20/렘 29/막 15
+삿 17/행 21/렘 30-31/막 16
+삿 18/행 22/렘 32/시 1-2
+삿 19/행 23/렘 33/시 3-4
+삿 20/행 24/렘 34/시 5-6
+삿 21/행 25/렘 35/시 7-8
+룻 1/행 26/렘 36,45/시 9
+룻 2/행 27/렘 37/시 10
+룻 3-4/행 28/렘 38/시 11-12
+삼상 1/롬 1/렘 39/시 13-14
+삼상 2/롬 2/렘 40/시 15-16
+삼상 3/롬 3/렘 41/시 17
+삼상 4/롬 4/렘 42/시 18
+삼상 5-6/롬 5/렘 43/시 19
+삼상 7-8/롬 6/렘 44/시 20-21
+삼상 9/롬 7/렘 46/시 22
+삼상 10/롬 8/렘 47/시 23-24
+삼상 11/롬 9/렘 48/시 25
+삼상 12/롬 10/렘 49/시 26-27
+삼상 13/롬 11/렘 50/시 28-29
+삼상 14/롬 12/렘 51/시 30
+삼상 15/롬 13/렘 52/시 31
+삼상 16/롬 14/애 1/시 32
+삼상 17/롬 15/애 2/시 33
+삼상 18/롬 16/애 3/시 34
+삼상 19/고전 1/애 4/시 35
+삼상 20/고전 2/애 5/시 36
+삼상 21-22/고전 3/겔 1/시 37
+삼상 23/고전 4/겔 2/시 38
+삼상 24/고전 5/겔 3/시 39
+삼상 25/고전 6/겔 4/시 40-41
+삼상 26/고전 7/겔 5/시 42-43
+삼상 27/고전 8/겔 6/시 44
+삼상 28/고전 9/겔 7/시 45
+삼상 29-30/고전 10/겔 8/시 46-47
+삼상 31/고전 11/겔 9/시 48
+삼하 1/고전 12/겔 10/시 49
+삼하 2/고전 13/겔 11/시 50
+삼하 3/고전 14/겔 12/시 51
+삼하 4-5/고전 15/겔 13/시 52-54
+삼하 6/고전 16/겔 14/시 55
+삼하 7/고후 1/겔 15/시 56-57
+삼하 8-9/고후 2/겔 16/시 58-59
+삼하 10/고후 3/겔 17/시 60-61
+삼하 11/고후 4/겔 18/시 62-63
+삼하 12/고후 5/겔 19/시 64-65
+삼하 13/고후 6/겔 20/시 66-67
+삼하 14/고후 7/겔 21/시 68
+삼하 15/고후 8/겔 22/시 69
+삼하 16/고후 9/겔 23/시 70-71
+삼하 17/고후 10/겔 24/시 72
+삼하 18/고후 11/겔 25/시 73
+삼하 19/고후 12/겔 26/시 74
+삼하 20/고후 13/겔 27/시 75-76
+삼하 21/갈 1/겔 28/시 77
+삼하 22/갈 2/겔 29/시 78:1-37
+삼하 23/갈 3/겔 30/시 78:38-72
+삼하 24/갈 4/겔 31/시 79
+왕상 1/갈 5/겔 32/시 80
+왕상 2/갈 6/겔 33/시 81-82
+왕상 3/엡 1/겔 34/시 83-84
+왕상 4-5/엡 2/겔 35/시 85
+왕상 6/엡 3/겔 36/시 86
+왕상 7/엡 4/겔 37/시 87-88
+왕상 8/엡 5/겔 38/시 89
+왕상 9/엡 6/겔 39/시 90
+왕상 10/빌 1/겔 40/시 91
+왕상 11/빌 2/겔 41/시 92-93
+왕상 12/빌 3/겔 42/시 94
+왕상 13/빌 4/겔 43/시 95-96
+왕상 14/골 1/겔 44/시 97-98
+왕상 15/골 2/겔 45/시 99-101
+왕상 16/골 3/겔 46/시 102
+왕상 17/골 4/겔 47/시 103
+왕상 18/살전 1/겔 48/시 104
+왕상 19/살전 2/단 1/시 105
+왕상 20/살전 3/단 2/시 106
+왕상 21/살전 4/단 3/시 107
+왕상 22/살전 5/단 4/시 108-109
+왕하 1/살후 1/단 5/시 110-111
+왕하 2/살후 2/단 6/시 112-113
+왕하 3/살후 3/단 7/시 114-115
+왕하 4/딤전 1/단 8/시 116
+왕하 5/딤전 2/단 9/시 117-118
+왕하 6/딤전 3/단 10/시 119:1-24
+왕하 7/딤전 4/단 11/시 119:25-48
+왕하 8/딤전 5/단 12/시 119:49-72
+왕하 9/딤전 6/호 1/시 119:73-96
+왕하 10/딤후 1/호 2/시 119:97-120
+왕하 11-12/딤후 2/호 3-4/시 119:121-144
+왕하 13/딤후 3/호 5-6/시 119:145-176
+왕하 14/딤후 4/호 7/시 120-122
+왕하 15/딛 1/호 8/시 123-125
+왕하 16/딛 2/호 9/시 126-128
+왕하 17/딛 3/호 10/시 129-131
+왕하 18/몬 1/호 11/시 132-134
+왕하 19/히 1/호 12/시 135-136
+왕하 20/히 2/호 13/시 137-138
+왕하 21/히 3/호 14/시 139
+왕하 22/히 4/욜 1/시 140-141
+왕하 23/히 5/욜 2/시 142
+왕하 24/히 6/욜 3/시 143
+왕하 25/히 7/암 1/시 144
+대상 1-2/히 8/암 2/시 145
+대상 3-4/히 9/암 3/시 146-147
+대상 5-6/히 10/암 4/시 148-150
+대상 7-8/히 11/암 5/눅 1:1-38
+대상 9-10/히 12/암 6/눅 1:39-80
+대상 11-12/히 13/암 7/눅 2
+대상 13-14/약 1/암 8/눅 3
+대상 15/약 2/암 9/눅 4
+대상 16/약 3/옵 1/눅 5
+대상 17/약 4/욘 1/눅 6
+대상 18/약 5/욘 2/눅 7
+대상 19-20/벧전 1/욘 3/눅 8
+대상 21/벧전 2/욘 4/눅 9
+대상 22/벧전 3/미 1/눅 10
+대상 23/벧전 4/미 2/눅 11
+대상 24-25/벧전 5/미 3/눅 12
+대상 26-27/벧후 1/미 4/눅 13
+대상 28/벧후 2/미 5/눅 14
+대상 29/벧후 3/미 6/눅 15
+대하 1/요일 1/미 7/눅 16
+대하 2/요일 2/나 1/눅 17
+대하 3-4/요일 3/나 2/눅 18
+대하 5:1-6:11/요일 4/나 3/눅 19
+대하 6:12-42/요일 5/합 1/눅 20
+대하 7/요이 1/합 2/눅 21
+대하 8/요삼 1/합 3/눅 22
+대하 9/유 1/습 1/눅 23
+대하 10/계 1/습 2/눅 24
+대하 11-12/계 2/습 3/요 1
+대하 13/계 3/학 1/요 2
+대하 14-15/계 4/학 2/요 3
+대하 16/계 5/슥 1/요 4
+대하 17/계 6/슥 2/요 5
+대하 18/계 7/슥 3/요 6
+대하 19-20/계 8/슥 4/요 7
+대하 21/계 9/슥 5/요 8
+대하 22-23/계 10/슥 6/요 9
+대하 24/계 11/슥 7/요 10
+대하 25/계 12/슥 8/요 11
+대하 26/계 13/슥 9/요 12
+대하 27-28/계 14/슥 10/요 13
+대하 29/계 15/슥 11/요 14
+대하 30/계 16/슥 12:1-13:1/요 15
+대하 31/계 17/슥 13:2-9/요 16
+대하 32/계 18/슥 14/요 17
+대하 33/계 19/말 1/요 18
+대하 34/계 20/말 2/요 19
+대하 35/계 21/말 3/요 20
+대하 36/계 22/말 4/요 21`;
+
+const $=i=>document.getElementById(i), KEY='mcheyne-v1', N=365, WD='일월화수목금토';
+const FULL=Object.fromEntries(BOOKS.split(' ').map(x=>x.split(':')));
+const plan=PLAN.split('\n').map(l=>l.split('/').map(x=>{const[b,r]=x.split(' ');return{b,r}}));
+const TR=['가정 1','가정 2','개인 1','개인 2'];
+const full=({b,r})=>FULL[b]+' '+r.replace(/-/g,'–').replace(',', '·')+(r.includes(':')?'':b==='시'?'편':'장');
+const TICK='<span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg></span>';
+const pad=n=>String(n).padStart(2,'0'), iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const okDate=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&iso(parse(s))===s;
+const kd=d=>`${d.getMonth()+1}월 ${d.getDate()}일`;
+
+/* 저장: 하루 = 0~15 숫자 하나(네 곳을 비트로) */
+const blank=()=>({v:1,start:null,done:Array(N).fill(0),hist:[],backup:null});
+const clean=o=>{
+  if(!o||typeof o!=='object'||!Array.isArray(o.done)||o.done.length!==N||!o.done.every(x=>Number.isInteger(x)&&x>=0&&x<16)||!(o.start===null||okDate(o.start)))return null;
+  const hist=(Array.isArray(o.hist)?o.hist:[]).filter(h=>h&&okDate(h.start)&&okDate(h.end)&&Number.isInteger(h.count)).map(h=>({start:h.start,end:h.end,count:h.count}));
+  return{v:1,start:o.start,done:o.done.slice(),hist,backup:okDate(o.backup||'')?o.backup:null};
+};
+const read=()=>{try{return clean(JSON.parse(localStorage.getItem(KEY)))}catch{return null}};
+let S=read()||blank(), view='today', filter='all', cur=0, linger=new Set(), undo=null, timer;
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));$('nosave').hidden=true}catch{$('nosave').hidden=false}};
+
+/* 날짜: 2월 29일은 읽기표에 없어 건너뜀 */
+let dates=[],today=0,t0='';
+function calendar(){
+  dates=[];const d=parse(S.start||iso(new Date()));
+  while(dates.length<N){if(!(d.getMonth()===1&&d.getDate()===29))dates.push(new Date(d));d.setDate(d.getDate()+1)}
+  t0=iso(new Date());today=dates.filter(x=>iso(x)<=t0).length-1; // -1: 시작 전
+}
+const exact=()=>today>=0&&iso(dates[today])===t0;
+const bits=n=>(n&1)+(n>>1&1)+(n>>2&1)+(n>>3&1);
+const sum=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=bits(S.done[i]);return s};
+const lateEnd=()=>exact()?today:today+1;
+const pctText=(a,b)=>a===b?'100%':(Math.floor(a/b*1000)/10)+'%';
+const groups=()=>{const g=[];dates.forEach((d,i)=>{const k=d.getFullYear()*12+d.getMonth(),l=g[g.length-1];l&&l.k===k?l.e=i+1:g.push({k,s:i,e:i+1,name:d.getMonth()+1+'월',y:d.getFullYear()})});return g};
+
+function change(fn,msg){
+  const before=S.done.slice();fn();store();paint();
+  if(msg)toast(msg,()=>{S.done=before;store();render()});else $('toast').hidden=true;
+}
+function toast(m,u){$('toast').firstChild.textContent=m;undo=u;$('toast').lastChild.hidden=!u;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,u?8000:4000)}
+const toggle=(i,j)=>change(()=>{S.done[i]^=1<<j;linger.add(i)});
+const setDay=(i,v)=>change(()=>{S.done[i]=v;linger.add(i)},`${kd(dates[i])} ${v?'모두 읽음':'안읽음으로 변경'}`);
+const setRange=(a,b,m)=>change(()=>{for(let i=a;i<b;i++){S.done[i]=15;linger.add(i)}},m);
+
+function head(){
+  const c=sum(0,N),days=S.done.filter(x=>x===15).length,l=lateEnd()*4-sum(0,lateEnd());
+  $('pct').textContent=pctText(c,N*4);
+  const st=c===N*4?'일독 완주!':today<0?`${kd(dates[0])} 시작`:l>0?`밀린 곳 ${l}`:'밀린 곳 없음';
+  $('sum').innerHTML=`<b>${st}</b><br>${c.toLocaleString()} / 1,460곳<br>${days} / 365일 완료`;
+  const cv=$('edge'),w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1;cv.width=w*r;cv.height=h*r;
+  const x=cv.getContext('2d');x.scale(r,r);const top=12,bh=h-top,cw=w/N;
+  x.fillStyle='#7b2a47';x.fillRect(0,top,w,bh);
+  for(let i=0;i<N;i++){const n=bits(S.done[i]);if(n){x.fillStyle=i%2?'#f0bf57':'#e3ab3c';const p=bh*n/4;x.fillRect(i*cw,h-p,cw+.3,p)}}
+  x.fillStyle='#55122b';groups().slice(1).forEach(g=>x.fillRect(g.s*cw-.5,top,1,bh));
+  if(today>=0){const p=Math.min(w-7,Math.max(7,(today+.5)*cw));x.fillStyle='#fff';x.beginPath();x.moveTo(p-6,0);x.lineTo(p+6,0);x.lineTo(p,10);x.fill();x.fillRect(p-.75,8,1.5,h-8)}
+  cv.setAttribute('aria-label',`전체 진행률 ${pctText(c,N*4)}, 365일 중 ${days}일 완료`);
+}
+const cells=i=>plan[i].map((p,j)=>`<button class="c" data-i="${i}" data-j="${j}" aria-pressed="${!!(S.done[i]>>j&1)}" aria-label="${full(p)}"><b>${p.b}</b>${p.r.replace(':',':<wbr>').replace(',','·')}</button>`).join('');
+const row=i=>`<div class="row${i===today&&exact()?' now':''}" id="r${i}"><button class="d" data-menu="${i}" aria-label="${kd(dates[i])} 메뉴">${dates[i].getDate()}<small>${WD[dates[i].getDay()]}</small></button>${cells(i)}<button class="a" data-day="${i}" aria-pressed="${S.done[i]===15}" aria-label="${kd(dates[i])} 모두 읽음">${TICK}</button></div>`;
+
+function drawToday(){
+  const d=dates[cur],n=S.done[cur];
+  $('dtitle').textContent=`${kd(d)} (${WD[d.getDay()]})`;
+  $('dsub').textContent=`${cur+1}일차`+(cur===today&&exact()?' · 오늘':cur<today||(cur===today&&!exact())?' · 지난 읽기':today<0&&cur===0?' · 미리 읽어도 됩니다':'');
+  $('prev').disabled=cur===0;$('next').disabled=cur===N-1;
+  $('cards').innerHTML=plan[cur].map((p,j)=>`<button class="card" data-i="${cur}" data-j="${j}" aria-pressed="${!!(n>>j&1)}">${TICK}<span><small>${TR[j]}</small>${full(p)}</span></button>`).join('');
+  $('all').textContent=n<15?'네 곳 모두 읽음':cur<N-1?'다음 날로 가기':'마지막 날까지 읽었습니다';
+}
+function drawLate(){
+  const a=[];for(let i=0;i<lateEnd();i++)if(S.done[i]<15||linger.has(i))a.push(i);
+  const un=a.filter(i=>S.done[i]<15).length;
+  $('late').innerHTML=a.length?`<div class="lh"><h2>밀린 읽기 ${un}일</h2>${un?'<button id="catch">모두 읽음 처리</button>':''}</div>${a.slice(0,7).map(i=>`<div class="sub" style="margin-top:6px">${dates[i].getMonth()+1}월</div>`.repeat(a.indexOf(i)===0||dates[i].getMonth()!==dates[a[a.indexOf(i)-1]].getMonth()?1:0)+row(i)).join('')}${a.length>7?`<button class="btn" id="more" style="width:100%;margin-top:10px">밀린 ${un}일 모두 보기</button>`:''}`:'';
+}
+const shown=i=>filter==='all'||linger.has(i)||(S.done[i]<15&&(filter==='un'||i<lateEnd()));
+function drawList(){
+  const g=groups();let h='';
+  g.forEach((m,k)=>{let r='';for(let i=m.s;i<m.e;i++)if(shown(i))r+=row(i);
+    if(r)h+=`<div class="mh" id="m${k}"><h2>${m.y}년 ${m.name}</h2><button data-month="${k}">이 달 모두 읽음</button></div>`+r});
+  $('list').innerHTML=h||`<div class="empty">${filter==='late'?'밀린 읽기가 없습니다.':'모두 읽었습니다. 일독을 축하합니다!'}</div>`;
+  $('months').innerHTML=g.map((m,k)=>`<button data-go="${k}">${m.name}</button>`).join('');
+  bars();
+}
+function bars(){groups().forEach((m,k)=>$('months').children[k]?.style.setProperty('--p',sum(m.s,m.e)/((m.e-m.s)*4)*100+'%'));document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter))}
+const meter=(n,a,b)=>`<div class="meter"><span>${n}</span><i style="--p:${a/b*100}%"></i><span>${pctText(a,b)}</span></div>`;
+function drawMore(){
+  $('mm').innerHTML=groups().map(m=>meter(m.name,sum(m.s,m.e),(m.e-m.s)*4)).join('');
+  $('tm').innerHTML=['창세기~역대하','마태~요한·시편','에스라~말라기','사도행전~복음서'].map((n,j)=>meter(n,S.done.filter(x=>x>>j&1).length,N)).join('');
+  $('start').value=S.start||'';
+  $('last').textContent=S.backup?`마지막 백업: ${S.backup}`:'아직 백업한 적이 없습니다.';
+  $('hist').textContent=S.hist.length?S.hist.map((h,i)=>`${i+1}회독 ${h.start} ~ ${h.end} · ${pctText(h.count,1460)}`).join(' / '):'지금까지의 진행률은 지난 회독으로 남겨 둡니다.';
+}
+/* 누른 곳만 고쳐서 화면이 튀지 않게 함 */
+function paint(){
+  head();
+  document.querySelectorAll('.row [data-j]').forEach(b=>b.setAttribute('aria-pressed',!!(S.done[b.dataset.i]>>b.dataset.j&1)));
+  document.querySelectorAll('[data-day]').forEach(b=>b.setAttribute('aria-pressed',S.done[b.dataset.day]===15));
+  if(view==='today'){
+    const f=document.activeElement?.dataset?.j;drawToday();if(f&&!document.activeElement?.dataset?.j)$('cards').children[f]?.focus({preventScroll:true});
+    const t=$('late').querySelector('h2');if(t){let u=0;for(let i=0;i<lateEnd();i++)u+=S.done[i]<15;t.textContent=`밀린 읽기 ${u}일`}else if(cur<lateEnd())drawLate();
+  }
+  if(view==='list')bars();if(view==='more')drawMore();
+}
+function render(){
+  head();for(const v of['today','list','more'])$('v-'+v).hidden=v!==view;
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  if(view==='today'){drawToday();drawLate()}if(view==='list')drawList();if(view==='more')drawMore();
+}
+function go(v){linger.clear();view=v;if(v==='today')cur=Math.max(0,today);render();scrollTo(0,0);if(v==='list'&&filter!=='late')$('r'+Math.max(0,today))?.scrollIntoView({block:'start'})}
+
+function ask(t,p,opts,cancel='닫기'){
+  $('dt').textContent=t;$('dp').textContent=p;$('dopts').replaceChildren(...[...opts,...(cancel?[[cancel]]:[])].map(([n,f],i)=>{const b=document.createElement('button');b.className='btn'+(i===0&&f?' main':'');b.textContent=n;b.onclick=()=>{$('dlg').close();f?.()};return b}));
+  $('dlg').oncancel=e=>{if(!cancel)e.preventDefault()};if(!$('dlg').open)$('dlg').showModal();
+}
+function begin(s){S.start=s;store();calendar();go('today');navigator.storage?.persist?.().catch(()=>{})}
+function setup(){
+  const n=new Date(),y=n.getFullYear(),a=[`${y+1}년 1월 1일부터`,()=>begin(`${y+1}-01-01`)],b=[`올해 1월 1일부터 (맥체인 달력 그대로)`,()=>begin(`${y}-01-01`)],c=['오늘부터 1일차로',()=>begin(iso(n))];
+  ask('언제부터 읽을까요?','1일차는 창세기 1, 마태복음 1, 에스라 1, 사도행전 1장입니다. 시작일은 나중에 바꿀 수 있어요.',n.getMonth()>=10?[a,c,b]:[b,c,a],null);
+}
+const backupFile=()=>new File([JSON.stringify({app:'mcheyne',saved:new Date().toISOString(),...S},null,1)],`맥체인_백업_${iso(new Date())}.json`,{type:'application/json'});
+const mark=()=>{S.backup=iso(new Date());store();drawMore()};
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.v)return go(d.v);
+  if(d.j)return toggle(+d.i,+d.j);
+  if(d.day)return setDay(+d.day,S.done[d.day]===15?0:15);
+  if(d.f){filter=d.f;linger.clear();drawList();scrollTo(0,$('v-list').offsetTop);return}
+  if(d.go){const m=$('m'+d.go);m?m.scrollIntoView():toast('이 달에는 표시할 읽기가 없습니다.');return}
+  if(d.month){const m=groups()[d.month];return setRange(m.s,m.e,`${m.name} 모두 읽음`)}
+  if(d.menu){const i=+d.menu;return ask(`${kd(dates[i])} · ${i+1}일차`,plan[i].map(full).join('\n'),[['이 날 모두 읽음',()=>setDay(i,15)],['처음부터 이 날까지 모두 읽음',()=>setRange(0,i+1,`${kd(dates[i])}까지 모두 읽음`)],['이 날 안읽음으로',()=>setDay(i,0)]])}
+  if(b.id==='catch')return setRange(0,lateEnd(),'밀린 읽기 모두 읽음');
+  if(b.id==='more'){filter='late';return go('list')}
+});
+$('prev').onclick=()=>{cur--;drawToday()};$('next').onclick=()=>{cur++;drawToday()};
+$('all').onclick=()=>{if(S.done[cur]<15)setDay(cur,15);else if(cur<N-1){cur++;drawToday()}};
+$('toast').lastChild.onclick=()=>{$('toast').hidden=true;undo?.()};
+$('start').onchange=e=>{if(okDate(e.target.value)){S.start=e.target.value;store();calendar();render();toast('시작일을 바꿨습니다.')}else e.target.value=S.start||''};
+$('save').onclick=()=>{const f=backupFile(),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);mark();toast('백업 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요.')};
+/* 공유는 .txt 여야 대부분의 폰에서 허용됨 */
+const shareFile=()=>{const f=backupFile();return new File([f],f.name.replace('.json','.txt'),{type:'text/plain'})};
+try{$('share').hidden=!navigator.canShare?.({files:[shareFile()]})}catch{}
+$('share').onclick=()=>navigator.share({files:[shareFile()],title:'맥체인 백업'}).then(mark,()=>{});
+$('file').accept='.json,.txt,application/json,text/plain';
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;let o=null;
+  try{const j=JSON.parse(await f.text());if(j.app==='mcheyne')o=clean(j)}catch{}
+  if(!o||!o.start)return ask('불러올 수 없습니다','이 앱에서 저장한 백업 파일이 아니거나 내용이 손상되었습니다. 지금 기록은 그대로입니다.',[]);
+  const c=o.done.reduce((a,x)=>a+bits(x),0),old=JSON.stringify(S),back=()=>{S=clean(JSON.parse(old));store();calendar();go('more')};
+  const fin=m=>{store();calendar();go('more');toast(m,back)};
+  ask('백업 불러오기',`백업: 시작일 ${o.start}, ${c.toLocaleString()}곳 읽음\n현재: 시작일 ${S.start}, ${sum(0,N).toLocaleString()}곳 읽음`,[
+    ['백업으로 바꾸기',()=>{S=o;fin('백업으로 바꿨습니다.')}],
+    ['현재 기록과 합치기',()=>{S.done=S.done.map((x,i)=>x|o.done[i]);fin('두 기록을 합쳤습니다.')}]],'취소');
+};
+$('reset').onclick=()=>ask('새 회독을 시작할까요?','지금의 읽음 표시가 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',[['비우고 새로 시작',()=>{if(S.start)S.hist.push({start:S.start,end:iso(new Date()),count:sum(0,N)});S.done=Array(N).fill(0);store();setup()}]],'취소');
+addEventListener('storage',e=>{if(e.key===KEY){S=read()||blank();calendar();render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&iso(new Date())!==t0){calendar();go('today')}});
+const ro=new ResizeObserver(head);
+if(/KAKAOTALK/i.test(navigator.userAgent)){$('kakao').hidden=false;$('ext').href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href)}
+calendar();cur=Math.max(0,today);render();ro.observe($('edge'));if(!S.start)setup();
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
