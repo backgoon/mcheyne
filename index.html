@@ -131,6 +131,7 @@ dialog{width:min(440px,calc(100% - 32px));border:0;border-radius:16px;padding:22
 #win[open]{display:grid;place-items:center}
 #conf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #wbox{position:relative;width:min(380px,100%)}
+#wbox h2,#wbox p{text-shadow:0 1px 6px #55122b,0 0 14px #55122b}
 #wbox img{border-radius:30px;box-shadow:0 10px 40px #0007;animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{from{transform:scale(.3)}}
 #wt{font-size:36px;color:#f0bf57;margin-top:20px}
@@ -181,7 +182,7 @@ dialog p{margin:8px 0 16px;white-space:pre-line}
   <section><h2>통독 기록</h2>
     <div class="sub" id="wsum"></div><div id="wlist"></div>
     <div class="two"><button class="btn main" id="yopen">이전 통독 체크</button><button class="btn" id="wtest">축하 미리보기</button></div>
-    <button class="btn" id="snd" style="width:100%;margin-top:8px"></button></section>
+    <div class="two" style="margin-top:8px"><button class="btn" id="fire"></button><button class="btn" id="snd"></button></div></section>
   <section><h2>월별 진행</h2><div id="mm"></div></section>
   <section><h2>구약·신약 진행</h2><div id="tm"></div></section>
   <section><h2>백업</h2>
@@ -818,7 +819,7 @@ function drawWins(){
   const n=winSum();
   $('wsum').textContent=n?`지금까지 통독 ${n}회`:'완독하면 그해가 자동으로 기록됩니다. 앱을 쓰기 전에 통독한 해도 체크할 수 있어요.';
   $('wlist').innerHTML=[...S.wins].sort((a,b)=>b.y-a.y||(b.d||'').localeCompare(a.d||'')).map(w=>`<div class="snap"><span><b>${w.y}년${w.n>1?` · ${w.n}회`:''}</b> <span class="sub">${[w.d?`${kd(parse(w.d))} 완독`:'',esc(w.m)].filter(Boolean).join(' · ')}</span></span><button data-win="${w.id}">수정</button></div>`).join('');
-  $('snd').textContent=`축하 소리: ${sound()?'켜짐':'꺼짐'}`;$('snd').setAttribute('aria-pressed',sound());
+  $('snd').textContent=`소리: ${sound()?'켜짐':'꺼짐'}`;$('fire').textContent=`폭죽: ${fire()?'켜짐':'꺼짐'}`;$('fire').setAttribute('aria-pressed',fire());$('snd').setAttribute('aria-pressed',sound());
 }
 let yspan=24,rid=null;
 function drawYears(){
@@ -843,7 +844,8 @@ $('rsave').onclick=()=>{
   Object.assign(w,{y,n,m:$('rm').value.trim()});store();drawWins();$('rec').close();
 };
 $('rdel').onclick=()=>{const old=S.wins,w=old.find(x=>x.id===rid);S.wins=old.filter(x=>x!==w);store();drawWins();$('rec').close();toast(`${w.y}년 통독 기록을 지웠습니다.`,()=>{S.wins=old;store();drawWins()})};
-const sound=()=>{try{return localStorage.getItem('mcheyne-sound')!=='0'}catch{return true}};
+const opt=k=>{try{return localStorage.getItem(k)!=='0'}catch{return true}}, sound=()=>opt('mcheyne-sound'), fire=()=>opt('mcheyne-fire');
+$('fire').onclick=()=>{try{localStorage.setItem('mcheyne-fire',fire()?'0':'1')}catch{}drawWins()};
 $('snd').onclick=()=>{try{localStorage.setItem('mcheyne-sound',sound()?'0':'1')}catch{}drawWins()};
 $('wtest').onclick=()=>celebrate(null);
 function celebrate(w,back){ // w가 없으면 미리보기
@@ -852,21 +854,27 @@ function celebrate(w,back){ // w가 없으면 미리보기
   $('wp').style.whiteSpace='pre-line';
   $('wopts').replaceChildren(btn('닫기',null,true),...(w?[btn('새 회독 시작',()=>$('reset').click())]:[btn('다시 터뜨리기',()=>celebrate(null))]),...(back?[btn('잘못 눌렀어요 (되돌리기)',back)]:[]));
   if(!$('win').open)$('win').showModal();
-  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)confetti();
+  if(fire())fireworks(); // 사용자가 앱에서 켜고 끄는 값을 따름 (폰의 '애니메이션 삭제' 때문에 안 나오던 문제)
   if(sound())fanfare();
 }
-function confetti(){
-  const cv=$('conf'),x=cv.getContext('2d'),r=Math.min(2,devicePixelRatio||1),w=innerWidth,h=innerHeight;cv.width=w*r;cv.height=h*r;x.setTransform(r,0,0,r,0,0);
-  const col=['#f0bf57','#ffffff','#ff7d9c','#7fd1c7','#ffe3a3'],ps=[];
-  const burst=(px,py,a,n)=>{for(let i=0;i<n;i++){const t=a+(Math.random()-.5)*1.1,v=(.55+Math.random()*.75)*Math.sqrt(h)*.62;ps.push({x:px,y:py,vx:Math.cos(t)*v,vy:Math.sin(t)*v,s:5+Math.random()*7,a:Math.random()*6,va:(Math.random()-.5)*.35,c:col[i%5]})}};
-  burst(0,h*.85,-1.05,70);burst(w,h*.85,-2.09,70);
-  const t0=performance.now();let last=t0,second=false;
-  const step=t=>{
-    if(!$('win').open)return x.clearRect(0,0,w,h);
-    const k=Math.min(3,(t-last)/16.7);last=t;if(!second&&t-t0>900){second=true;burst(w/2,h*.3,-1.57,80)}
-    x.clearRect(0,0,w,h);let live=0;
-    for(const p of ps){p.vy+=.34*k;p.vx*=.985;p.vy=Math.min(p.vy,5.5);p.x+=p.vx*k;p.y+=p.vy*k;p.a+=p.va*k;if(p.y<h+20){live++;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s*.3*Math.abs(Math.cos(p.a)),p.s,p.s*.6*Math.abs(Math.cos(p.a))+1);x.restore()}}
-    if((live||!second)&&t-t0<9000)requestAnimationFrame(step);else x.clearRect(0,0,w,h);
+let fwRun=0;
+function fireworks(){
+  const run=++fwRun,cv=$('conf'),x=cv.getContext('2d'),r=Math.min(2,devicePixelRatio||1),w=innerWidth,h=innerHeight;cv.width=w*r;cv.height=h*r;x.setTransform(r,0,0,r,0,0);x.lineCap='round';
+  const col=['#f0bf57','#ffffff','#ff7d9c','#7fd1c7','#ffe3a3','#ff9d5c'],R=Math.random,sparks=[],paper=[];
+  /* 로켓: 시작 시각(ms), 가로 위치, 터지는 높이 */
+  const rockets=[[0,.25,.2],[350,.76,.16],[800,.5,.1],[1300,.16,.3],[1600,.86,.28],[2100,.36,.13],[2350,.66,.2],[2900,.5,.17],[2950,.2,.15],[3000,.8,.15]].map(([t,a,b])=>({t,x:a*w,y:b*h,done:false}));
+  const UP=650;
+  const boom=(px,py)=>{const c=col[R()*col.length|0],c2=col[R()*col.length|0],v=Math.min(w,h)*.0125;for(let i=0;i<64;i++){const a=i/64*6.283+R()*.08,z=v*(i%3?1:.55)*(.85+R()*.3);sparks.push({x:px,y:py,vx:Math.cos(a)*z,vy:Math.sin(a)*z,l:1,d:.011+R()*.006,c:i%3?c:c2})}for(let i=0;i<14;i++)paper.push({x:px,y:py,vx:(R()-.5)*7,vy:-R()*5,s:6+R()*6,a:R()*6,va:(R()-.5)*.3,c:col[i%6]})};
+  let t0=0,last=0;
+  const step=now=>{
+    if(run!==fwRun)return;if(!$('win').open)return x.clearRect(0,0,w,h);
+    if(!t0)t0=last=now;const t=now-t0,k=Math.min(3,Math.max(.2,(now-last)/16.7));last=now;x.clearRect(0,0,w,h);
+    for(const o of rockets){const q=(t-o.t)/UP;if(q<0||o.done)continue;if(q>=1){o.done=true;boom(o.x,o.y);continue}
+      const e=1-(1-q)**2,y=h-(h-o.y)*e;x.strokeStyle='#ffe3a3';x.lineWidth=3;x.beginPath();x.moveTo(o.x,y);x.lineTo(o.x,Math.min(h,y+34*(1-q)+6));x.stroke()}
+    for(const p of sparks){if(p.l<=0)continue;const f=.965**k;p.vx*=f;p.vy=p.vy*f+.045*k;p.x+=p.vx*k;p.y+=p.vy*k;p.l-=p.d*k;x.globalAlpha=Math.max(0,p.l);x.strokeStyle=p.c;x.lineWidth=3;x.beginPath();x.moveTo(p.x,p.y);x.lineTo(p.x-p.vx*3.5,p.y-p.vy*3.5);x.stroke()}
+    x.globalAlpha=1;let live=rockets.some(o=>!o.done)||sparks.some(p=>p.l>0);
+    for(const p of paper){if(p.y>h+20)continue;live=true;p.vx*=.98**k;p.vy=Math.min(3.6,p.vy+.12*k);p.x+=p.vx*k;p.y+=p.vy*k;p.a+=p.va*k;const z=Math.abs(Math.cos(p.a));x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s*.3*z,p.s,p.s*.6*z+1);x.restore()}
+    if(live&&t<12000)requestAnimationFrame(step);else x.clearRect(0,0,w,h);
   };requestAnimationFrame(step);
 }
 let ac;
