@@ -801,7 +801,7 @@ function askStart(){
   ask('언제부터 읽을까요?',S.way==='seq'?'1일차는 창세기 1장부터입니다. 시작일은 나중에 바꿀 수 있어요.':`1일차는 ${MC[0].slice(0,S.way==='mc3'?3:4).map(full).join(', ')}입니다. 시작일은 나중에 바꿀 수 있어요.`,n.getMonth()>=10?[a,c,b]:[b,c,a],null);
 }
 const setup=()=>chooseWay(askStart,null);
-const backupFile=()=>new File([JSON.stringify({app:'mcheyne',saved:new Date().toISOString(),...S})],`맥체인_백업_${iso(new Date())}.json`,{type:'application/json'});
+const backupFile=()=>new File([JSON.stringify({app:'mcheyne',saved:new Date().toISOString(),...S})],`맥체인_백업_${iso(new Date())}_${pad(new Date().getHours())}${pad(new Date().getMinutes())}.json`,{type:'application/json'});
 /* ── 통독 기록과 축하 ── */
 const esc=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const newId=()=>Math.max(Date.now(),...S.wins.map(w=>w.id+1));
@@ -920,7 +920,7 @@ function drawAuto(){
   $('snaps').innerHTML=AU.snaps.map((x,i)=>`<div class="snap"><span>${x.d} <span class="sub">${count(x.s).toLocaleString()}장 읽음</span></span><button data-snap="${i}">되돌리기</button></div>`).join('')||`<div class="sub" style="margin-top:10px">${AU.every?'읽음 표시를 하면 첫 자동 백업이 만들어집니다.':'자동 백업이 꺼져 있습니다.'}</div>`;
   const can='showDirectoryPicker'in window;
   $('fbtn').hidden=!can;$('foff').hidden=!dir;$('fpick').textContent=dir?'폴더 바꾸기':'저장할 폴더 고르기';
-  $('fs').textContent=!can?'이 브라우저는 파일 자동 저장을 지원하지 않습니다. 위의 백업 파일 저장을 가끔 눌러 주세요.':ferr||(dir?`"${dir.name}" 폴더에 최근 3개를 저장합니다. `+(AU.fdate?`마지막 저장: ${AU.fdate}`:'아직 저장한 파일이 없습니다.'):'위 백업은 앱 안에 있어 브라우저 데이터를 지우면 함께 사라집니다. 폴더를 한 번 골라 두면 파일로도 자동 저장합니다.');
+  $('fs').textContent=!can?'이 브라우저는 파일 자동 저장을 지원하지 않습니다. 위의 백업 파일 저장을 가끔 눌러 주세요.':ferr||(dir?`"${dir.name}" 폴더에 최근 3개를 저장합니다. 위의 백업 파일 저장도 이 폴더에 저장되고, 직접 저장한 파일은 자동으로 지워지지 않습니다. `+(AU.fdate?`마지막 저장: ${AU.fdate}`:'아직 저장한 파일이 없습니다.'):'위 백업은 앱 안에 있어 브라우저 데이터를 지우면 함께 사라집니다. 폴더를 한 번 골라 두면 파일로도 자동 저장합니다.');
 }
 $('fpick').onclick=async()=>{
   let d;try{d=await showDirectoryPicker({id:'mcheyne',mode:'readwrite',startIn:'documents'})}catch(e){if(e.name!=='AbortError'){ferr='이 폴더는 쓸 수 없습니다. 새 폴더를 만들어 골라 주세요.';drawAuto()}return}
@@ -966,7 +966,18 @@ $('nextday').onclick=()=>{cur++;drawToday()};
 $('clear').onclick=()=>ask('읽음 표시를 모두 해제할까요?',`지금까지 읽은 ${num(total()[0])}장이 모두 안읽음으로 바뀝니다. 읽기 방식과 시작일은 그대로입니다.`,[['전체 해제',()=>change(()=>{S.A=zero();S.B=zero();S.won=null},'전체 해제했습니다.')]],'취소');
 $('toast').lastChild.onclick=()=>{$('toast').hidden=true;undo?.()};
 $('start').onchange=e=>{if(okDate(e.target.value)){S.start=e.target.value;store();calendar();render();toast('시작일을 바꿨습니다.')}else e.target.value=S.start||''};
-$('save').onclick=()=>{const f=backupFile(),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);mark();toast('백업 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요.')};
+/* 폴더를 골라 두었으면 그 폴더에, 아니면(또는 실패하면) 다운로드로 저장 */
+$('save').onclick=async()=>{
+  const f=backupFile();
+  if(dir)try{
+    if(await dir.requestPermission({mode:'readwrite'})==='granted'){
+      const w=await(await dir.getFileHandle(f.name,{create:true})).createWritable();await w.write(await f.text());await w.close();
+      $('fwarn').hidden=true;mark();return toast(`"${dir.name}" 폴더에 저장했습니다.`);
+    }
+  }catch{}
+  download(f);
+};
+const download=f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);mark();toast(dir?'고른 폴더에 저장하지 못해 다운로드 폴더로 저장합니다.':'백업 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요.')};
 /* 공유는 .txt 여야 대부분의 폰에서 허용됨 */
 const shareFile=()=>{const f=backupFile();return new File([f],f.name.replace('.json','.txt'),{type:'text/plain'})};
 try{$('share').hidden=!navigator.canShare?.({files:[shareFile()]})}catch{}
