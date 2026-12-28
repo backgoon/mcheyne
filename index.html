@@ -50,7 +50,8 @@ main{padding-top:20px}
 [aria-pressed=true]>.tick svg{opacity:1;stroke:#2a0f19}
 .card[aria-pressed=true]{background:var(--done);color:#fff}
 .card[aria-pressed=true] small{color:#ffdbe6}
-#all{width:100%;margin:10px 0 28px;min-height:56px;font-size:18px}
+#acts{display:flex;gap:8px;margin:10px 0 28px}
+#acts button{flex:1;min-height:56px;font-size:18px}
 .lh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 6px}
 .lh button{color:var(--done);font-weight:700;min-height:44px;font-size:15px}
 @media(prefers-color-scheme:dark){.lh button{color:var(--gold)}}
@@ -107,7 +108,7 @@ dialog p{margin:8px 0 16px;white-space:pre-line}
 <div id="v-today">
   <div class="day"><button id="prev" aria-label="이전 날">‹</button><div><h2 id="dtitle"></h2><div class="sub" id="dsub"></div></div><button id="next" aria-label="다음 날">›</button></div>
   <div id="cards"></div>
-  <button id="all" class="btn main"></button>
+  <div id="acts"><button id="all" class="btn main"></button><button id="nextday" class="btn">다음 날 ›</button></div>
   <div id="late"></div>
 </div>
 <div id="v-list" hidden>
@@ -124,6 +125,7 @@ dialog p{margin:8px 0 16px;white-space:pre-line}
     <input type="file" id="file" accept=".json,application/json" hidden>
     <div class="sub" id="last" style="margin-top:8px"></div></section>
   <section><h2>시작일</h2><label class="sub" for="start">1일차(창세기 1장)를 읽는 날입니다. 바꿔도 읽음 기록은 그대로예요.</label><input type="date" id="start"></section>
+  <section><h2>전체 해제</h2><div class="sub">시작일은 두고 읽음 표시만 모두 지웁니다.</div><button class="btn" id="clear" style="margin-top:10px">읽음 표시 전체 해제</button></section>
   <section><h2>새로 시작</h2><div class="sub" id="hist"></div><button class="btn" id="reset" style="margin-top:10px">읽음 기록 비우고 새 회독 시작</button></section>
 </div>
 </main>
@@ -542,8 +544,8 @@ function change(fn,msg){
 }
 function toast(m,u){$('toast').firstChild.textContent=m;undo=u;$('toast').lastChild.hidden=!u;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,u?8000:4000)}
 const toggle=(i,j)=>change(()=>{S.done[i]^=1<<j;linger.add(i)});
-const setDay=(i,v)=>change(()=>{S.done[i]=v;linger.add(i)},`${kd(dates[i])} ${v?'모두 읽음':'안읽음으로 변경'}`);
-const setRange=(a,b,m)=>change(()=>{for(let i=a;i<b;i++){S.done[i]=15;linger.add(i)}},m);
+const setDay=(i,v)=>change(()=>{S.done[i]=v;linger.add(i)},`${kd(dates[i])} ${v?'모두 읽음':'모두 해제'}`);
+const setRange=(a,b,m,v=15)=>change(()=>{for(let i=a;i<b;i++){S.done[i]=v;linger.add(i)}},m);
 
 function head(){
   const c=sum(0,N),days=S.done.filter(x=>x===15).length,l=lateEnd()*4-sum(0,lateEnd());
@@ -567,7 +569,8 @@ function drawToday(){
   $('dsub').textContent=`${cur+1}일차`+(cur===today&&exact()?' · 오늘':cur<today||(cur===today&&!exact())?' · 지난 읽기':today<0&&cur===0?' · 미리 읽어도 됩니다':'');
   $('prev').disabled=cur===0;$('next').disabled=cur===N-1;
   $('cards').innerHTML=plan[cur].map((p,j)=>`<button class="card" data-i="${cur}" data-j="${j}" aria-pressed="${!!(n>>j&1)}">${TICK}<span><small>${TR[j]}</small>${full(p)}</span></button>`).join('');
-  $('all').textContent=n<15?'네 곳 모두 읽음':cur<N-1?'다음 날로 가기':'마지막 날까지 읽었습니다';
+  $('all').textContent=n<15?'네 곳 모두 읽음':'모두 해제';$('all').classList.toggle('main',n<15);
+  $('nextday').hidden=n<15||cur===N-1;$('nextday').classList.toggle('main',n===15);
 }
 function drawLate(){
   const a=[];for(let i=0;i<lateEnd();i++)if(S.done[i]<15||linger.has(i))a.push(i);
@@ -578,12 +581,13 @@ const shown=i=>filter==='all'||linger.has(i)||(S.done[i]<15&&(filter==='un'||i<l
 function drawList(){
   const g=groups();let h='';
   g.forEach((m,k)=>{let r='';for(let i=m.s;i<m.e;i++)if(shown(i))r+=row(i);
-    if(r)h+=`<div class="mh" id="m${k}"><h2>${m.y}년 ${m.name}</h2><button data-month="${k}">이 달 모두 읽음</button></div>`+r});
+    if(r)h+=`<div class="mh" id="m${k}"><h2>${m.y}년 ${m.name}</h2><button data-month="${k}"></button></div>`+r});
   $('list').innerHTML=h||`<div class="empty">${filter==='late'?'밀린 읽기가 없습니다.':'모두 읽었습니다. 일독을 축하합니다!'}</div>`;
   $('months').innerHTML=g.map((m,k)=>`<button data-go="${k}">${m.name}</button>`).join('');
   bars();
 }
-function bars(){groups().forEach((m,k)=>$('months').children[k]?.style.setProperty('--p',sum(m.s,m.e)/((m.e-m.s)*4)*100+'%'));document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter))}
+const monthFull=m=>sum(m.s,m.e)===(m.e-m.s)*4;
+function bars(){const g=groups();document.querySelectorAll('[data-month]').forEach(b=>b.textContent=monthFull(g[b.dataset.month])?'이 달 모두 해제':'이 달 모두 읽음');groups().forEach((m,k)=>$('months').children[k]?.style.setProperty('--p',sum(m.s,m.e)/((m.e-m.s)*4)*100+'%'));document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter))}
 const meter=(n,a,b)=>`<div class="meter"><span>${n}</span><i style="--p:${a/b*100}%"></i><span>${pctText(a,b)}</span></div>`;
 function drawMore(){
   $('mm').innerHTML=groups().map(m=>meter(m.name,sum(m.s,m.e),(m.e-m.s)*4)).join('');
@@ -629,13 +633,15 @@ document.addEventListener('click',e=>{
   if(d.day)return setDay(+d.day,S.done[d.day]===15?0:15);
   if(d.f){filter=d.f;linger.clear();drawList();scrollTo(0,$('v-list').offsetTop);return}
   if(d.go){const m=$('m'+d.go);m?m.scrollIntoView():toast('이 달에는 표시할 읽기가 없습니다.');return}
-  if(d.month){const m=groups()[d.month];return setRange(m.s,m.e,`${m.name} 모두 읽음`)}
-  if(d.menu){const i=+d.menu;return ask(`${kd(dates[i])} · ${i+1}일차`,plan[i].map(full).join('\n'),[['이 날 모두 읽음',()=>setDay(i,15)],['처음부터 이 날까지 모두 읽음',()=>setRange(0,i+1,`${kd(dates[i])}까지 모두 읽음`)],['이 날 안읽음으로',()=>setDay(i,0)]])}
+  if(d.month){const m=groups()[d.month];return monthFull(m)?setRange(m.s,m.e,`${m.name} 모두 해제`,0):setRange(m.s,m.e,`${m.name} 모두 읽음`)}
+  if(d.menu){const i=+d.menu;return ask(`${kd(dates[i])} · ${i+1}일차`,plan[i].map(full).join('\n'),[['이 날 모두 읽음',()=>setDay(i,15)],['처음부터 이 날까지 모두 읽음',()=>setRange(0,i+1,`${kd(dates[i])}까지 모두 읽음`)],['이 날 모두 해제',()=>setDay(i,0)]])}
   if(b.id==='catch')return setRange(0,lateEnd(),'밀린 읽기 모두 읽음');
   if(b.id==='more'){filter='late';return go('list')}
 });
 $('prev').onclick=()=>{cur--;drawToday()};$('next').onclick=()=>{cur++;drawToday()};
-$('all').onclick=()=>{if(S.done[cur]<15)setDay(cur,15);else if(cur<N-1){cur++;drawToday()}};
+$('all').onclick=()=>setDay(cur,S.done[cur]<15?15:0);
+$('nextday').onclick=()=>{cur++;drawToday()};
+$('clear').onclick=()=>ask('읽음 표시를 모두 해제할까요?',`지금까지 읽은 ${sum(0,N).toLocaleString()}곳이 모두 안읽음으로 바뀝니다. 시작일은 그대로입니다.`,[['전체 해제',()=>setRange(0,N,'전체 해제했습니다.',0)]],'취소');
 $('toast').lastChild.onclick=()=>{$('toast').hidden=true;undo?.()};
 $('start').onchange=e=>{if(okDate(e.target.value)){S.start=e.target.value;store();calendar();render();toast('시작일을 바꿨습니다.')}else e.target.value=S.start||''};
 $('save').onclick=()=>{const f=backupFile(),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);mark();toast('백업 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요.')};
