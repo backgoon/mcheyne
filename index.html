@@ -864,11 +864,34 @@ $('file').onchange=async e=>{
 };
 $('reset').onclick=()=>ask('새 회독을 시작할까요?','지금의 읽음 표시가 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',[['비우고 새로 시작',()=>{const[c,t]=total();if(S.start)S.hist.push({start:S.start,end:iso(new Date()),count:Math.round(c),total:t});S.A=zero();S.B=zero();store();setup()}]],'취소');
 addEventListener('storage',e=>{if(e.key===AKEY)autoLoad();if(e.key===KEY){S=read()||blank();calendar();render()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(iso(new Date())!==t0){calendar();go('today')}auto()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(iso(new Date())!==t0){const was=cur===Math.max(0,today);calendar();if(was)cur=Math.max(0,today);render()}auto()});
+/* ── 마지막에 보던 곳: 이 단말기에만 기억 ── */
+const PKEY='mcheyne-pos';let posT;
+function savePos(){
+  if(!S.start)return;
+  // 오늘 날짜를 보고 있었으면 날짜 대신 '오늘'로 기억해, 다음 날에는 그날의 오늘이 나오게 함
+  try{localStorage.setItem(PKEY,JSON.stringify({view,tab,filter,cur:cur===Math.max(0,today)?null:cur,book:book?book.i:null,pass,y:Math.round(scrollY),listY:Math.round(listY)}))}catch{}
+}
+function restorePos(){
+  let o=null;try{o=JSON.parse(localStorage.getItem(PKEY))}catch{}
+  if(!o||!S.start||!['today','list','more'].includes(o.view))return false;
+  view=o.view;if(['book','date'].includes(o.tab))tab=o.tab;if(['all','un','late'].includes(o.filter))filter=o.filter;
+  if(Number.isInteger(o.cur)&&o.cur>=0&&o.cur<N)cur=o.cur;
+  if(view==='list'&&BK[o.book]){book=BK[o.book];if(passes(book).includes(o.pass))pass=o.pass;if(history.state?.book===undefined)history.pushState({book:book.i},'')}
+  listY=+o.listY||0;render();
+  const y=+o.y||0;let moved=false;const put=()=>{if(!moved)scrollTo(0,y)};
+  for(const e of['touchstart','wheel','keydown','pointerdown'])addEventListener(e,()=>moved=true,{once:true,passive:true});
+  put();document.fonts?.ready.then(put); // 글꼴이 늦게 와서 높이가 바뀌면 한 번 더 맞춤
+  return true;
+}
+try{history.scrollRestoration='manual'}catch{}
 const ro=new ResizeObserver(head);
 if(/KAKAOTALK/i.test(navigator.userAgent)){$('kakao').hidden=false;$('ext').href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href)}
 autoLoad();idb('readonly',o=>o.get('dir')).then(d=>{dir=d||null}).catch(()=>{}).finally(auto);
-calendar();cur=Math.max(0,today);render();ro.observe($('edge'));if(!S.start)setup();
+calendar();cur=Math.max(0,today);if(!restorePos())render();ro.observe($('edge'));if(!S.start)setup();
+addEventListener('scroll',()=>{clearTimeout(posT);posT=setTimeout(savePos,250)},{passive:true});
+addEventListener('pagehide',savePos);
+document.addEventListener('click',()=>setTimeout(savePos));
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
