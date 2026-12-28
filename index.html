@@ -121,6 +121,24 @@ nav [aria-current=page]{color:var(--ink);border-color:var(--gold)}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;max-width:520px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#2a0f19;color:#fff;border-radius:12px;padding:6px 8px 6px 16px;min-height:52px;box-shadow:0 6px 24px #0006}
 #toast button{min-height:44px;padding:0 14px;color:var(--gold);font-weight:700;flex:none}
 dialog{width:min(440px,calc(100% - 32px));border:0;border-radius:16px;padding:22px 20px;background:var(--bg);color:var(--ink)}
+#ygrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}
+#ygrid button{min-height:52px;border-radius:9px;background:var(--cell);font-weight:700;line-height:1.2}
+#ygrid small{display:block;font-weight:400;font-size:13px}
+#ygrid [aria-pressed=true]{background:var(--done);color:#fff}
+#rec label{display:block;margin-top:12px;font-size:15px;font-weight:700}
+#rec input{width:100%;min-height:48px;border:1px solid var(--sub);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px;margin-top:4px}
+#win{width:100%;height:100%;max-width:none;max-height:none;border-radius:0;background:#55122b;color:#fff;text-align:center;padding:24px}
+#win[open]{display:grid;place-items:center}
+#conf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#wbox{position:relative;width:min(380px,100%)}
+#wbox img{border-radius:30px;box-shadow:0 10px 40px #0007;animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3)}}
+#wt{font-size:36px;color:#f0bf57;margin-top:20px}
+#wp{font-size:17px;line-height:1.6}
+#wopts{display:grid;gap:8px}
+#wopts .btn{background:#ffffff1f;color:#fff}
+#wopts .btn.main{background:#f0bf57;color:#2a0f19}
+@media(prefers-reduced-motion:reduce){#wbox img{animation:none}}
 dialog::backdrop{background:#1a0c12b0}
 dialog p{margin:8px 0 16px;white-space:pre-line}
 #dopts{display:grid;gap:8px}
@@ -160,6 +178,10 @@ dialog p{margin:8px 0 16px;white-space:pre-line}
 </div>
 <div id="v-more" hidden>
   <section><h2>읽기 방식</h2><b id="wn"></b><div class="sub" id="wd"></div><button class="btn" id="way2" style="margin-top:10px">읽기 방식 바꾸기</button></section>
+  <section><h2>통독 기록</h2>
+    <div class="sub" id="wsum"></div><div id="wlist"></div>
+    <div class="two"><button class="btn main" id="yopen">이전 통독 체크</button><button class="btn" id="wtest">축하 미리보기</button></div>
+    <button class="btn" id="snd" style="width:100%;margin-top:8px"></button></section>
   <section><h2>월별 진행</h2><div id="mm"></div></section>
   <section><h2>구약·신약 진행</h2><div id="tm"></div></section>
   <section><h2>백업</h2>
@@ -180,6 +202,14 @@ dialog p{margin:8px 0 16px;white-space:pre-line}
 </main>
 <nav aria-label="화면"><div class="in" style="padding:0"><button data-v="today">오늘</button><button data-v="list">전체표</button><button data-v="more">진행·백업</button></div></nav>
 <div id="toast" role="status" hidden><span></span><button>되돌리기</button></div>
+<dialog id="yrs"><h2>통독한 해를 눌러 주세요</h2><p class="sub">다시 누르면 지워집니다. 횟수나 메모는 목록의 수정에서 넣을 수 있어요.</p><div id="ygrid"></div><div class="two"><button class="btn" id="ymore">더 이전 연도</button><button class="btn main" id="yclose">완료</button></div></dialog>
+<dialog id="rec"><h2>통독 기록 수정</h2>
+  <label for="ry">통독한 해</label><input id="ry" type="number" inputmode="numeric" min="1900" max="2200">
+  <label for="rn">그해 통독 횟수</label><input id="rn" type="number" inputmode="numeric" min="1" max="99">
+  <label for="rm">메모 (선택)</label><input id="rm" type="text" maxlength="40" placeholder="예: 가족과 함께">
+  <div class="sub" id="rerr" role="alert"></div>
+  <div class="two"><button class="btn main" id="rsave">저장</button><button class="btn" id="rdel">삭제</button></div><button class="btn" id="rclose" style="width:100%;margin-top:8px">취소</button></dialog>
+<dialog id="win" aria-labelledby="wt"><canvas id="conf" aria-hidden="true"></canvas><div id="wbox"><img src="logo-512.png" alt="" width="132" height="132"><h2 id="wt">성경 통독 완주!</h2><p id="wp"></p><div id="wopts"></div></div></dialog>
 <dialog id="dlg"><h2 id="dt"></h2><p id="dp"></p><div id="dopts"></div></dialog>
 
 <script>
@@ -578,12 +608,15 @@ const okDate=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&iso(parse(s))===s;
 const kd=d=>`${d.getMonth()+1}월 ${d.getDate()}일`, num=n=>Math.floor(n+1e-6).toLocaleString();
 
 /* ── 저장: A·B = 장마다 읽은 조각 비트 ── */
-const zero=()=>Array(T).fill(0);
-const blank=()=>({v:2,way:'mc4',per:4,start:null,A:zero(),B:zero(),hist:[],backup:null});
+const zero=()=>Array(T).fill(0), okYear=y=>Number.isInteger(y)&&y>=1900&&y<=2200, okTimes=n=>Number.isInteger(n)&&n>=1&&n<=99;
+const blank=()=>({v:2,way:'mc4',per:4,start:null,A:zero(),B:zero(),hist:[],wins:[],won:null,backup:null});
 const clean=o=>{
   if(!o||typeof o!=='object'||!(o.start===null||okDate(o.start)))return null;
   const s=blank();s.start=o.start;s.backup=okDate(o.backup||'')?o.backup:null;
   s.hist=(Array.isArray(o.hist)?o.hist:[]).filter(h=>h&&okDate(h.start)&&okDate(h.end)&&Number.isFinite(h.count)).map(h=>({start:h.start,end:h.end,count:h.count,total:Number.isFinite(h.total)&&h.total>0?h.total:1460}));
+  /* 통독 기록: y=해, n=횟수, d=앱에서 완독한 날(직접 체크한 것은 null), m=메모 */
+  s.wins=(Array.isArray(o.wins)?o.wins:[]).filter(w=>w&&Number.isFinite(w.id)&&okYear(w.y)&&okTimes(w.n)).map(w=>({id:w.id,y:w.y,n:w.n,d:okDate(w.d||'')?w.d:null,m:typeof w.m==='string'?w.m.slice(0,40):''}));
+  s.won=o.won&&Number.isFinite(o.won.t)&&Number.isFinite(o.won.id)?{t:o.won.t,id:o.won.id}:null; // 이번 회독의 완독 축하를 이미 했는지
   if(o.v===2){
     const ok=a=>Array.isArray(a)&&a.length===T&&a.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=ALL[i]);
     if(!ok(o.A)||!ok(o.B)||!['mc4','mc3','seq'].includes(o.way)||!Number.isInteger(o.per)||o.per<1||o.per>20)return null;
@@ -625,8 +658,9 @@ const pctText=(a,b)=>a>=b-1e-6?'100%':(Math.floor(a/b*1000+1e-6)/10)+'%';
 const groups=()=>{const g=[];dates.forEach((d,i)=>{const k=d.getFullYear()*12+d.getMonth(),l=g[g.length-1];l&&l.k===k?l.e=i+1:g.push({k,s:i,e:i+1,name:d.getMonth()+1+'월',y:d.getFullYear()})});return g};
 
 function change(fn,msg){
-  const A=S.A.slice(),B=S.B.slice();fn();store();paint();
-  if(msg)toast(msg,()=>{S.A=A;S.B=B;store();render()});else $('toast').hidden=true;
+  const A=S.A.slice(),B=S.B.slice(),wins=S.wins.map(w=>({...w})),won=S.won,back=()=>{S.A=A;S.B=B;S.wins=wins;S.won=won;store();render()};
+  fn();const w=checkWin();store();paint();
+  if(w){$('toast').hidden=true;celebrate(w,back)}else if(msg)toast(msg,back);else $('toast').hidden=true;
 }
 function toast(m,u){$('toast').firstChild.textContent=m;undo=u;$('toast').lastChild.hidden=!u;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,u?4000:2500)}
 const toggle=(i,j)=>change(()=>{setCell(days[i][j],!isOn(days[i][j]));linger.add(i)});
@@ -717,7 +751,7 @@ function drawMore(){
   $('wd').textContent={mc4:'신약과 시편은 두 번, 나머지는 한 번 읽습니다. 365일.',mc3:'성경 전체를 한 번 읽습니다. 365일.',seq:`창세기부터 요한계시록까지 한 번 읽습니다. ${N}일.`}[S.way]+` 마치는 날: ${iso(dates[N-1])}`;
   $('mm').innerHTML=groups().map(m=>meter((groups().length>12?String(m.y).slice(2)+'년 ':'')+m.name,sum(m.s,m.e),size(m.s,m.e))).join('');
   $('tm').innerHTML=meter('구약',...total(0,39))+meter('신약',...total(39,66));
-  drawAuto();
+  drawAuto();drawWins();
   $('start').value=S.start||'';
   $('last').textContent=S.backup?`마지막 백업: ${S.backup}`:'아직 백업한 적이 없습니다.';
   $('hist').textContent=S.hist.length?S.hist.map((h,i)=>`${i+1}회독 ${h.start} ~ ${h.end} · ${pctText(h.count,h.total)}`).join(' / '):'지금까지의 진행률은 지난 회독으로 남겨 둡니다.';
@@ -754,7 +788,7 @@ function chooseWay(done,cancel){
     ['맥체인 하루 3장 (성경 전체 1회)',()=>set('mc3')],
     ['창세기부터 순서대로',()=>ask('하루에 몇 장씩 읽을까요?','창세기 1장부터 요한계시록 22장까지 1,189장입니다.',[3,4,5,10].map(p=>[`하루 ${p}장 (${Math.ceil(T/p)}일)`,()=>set('seq',p)]),cancel)]],cancel);
 }
-const changeWay=()=>chooseWay(()=>{store();linger.clear();calendar();cur=Math.max(0,today);if(view==='list')book=null;render();toast(`${wayName()}으로 바꿨습니다.`)},'취소');
+const changeWay=()=>chooseWay(()=>{const w=checkWin();store();linger.clear();calendar();cur=Math.max(0,today);if(view==='list')book=null;render();toast(`${wayName()}으로 바꿨습니다.`);if(w)celebrate(w)},'취소');
 function begin(s){S.start=s;store();calendar();go('today');navigator.storage?.persist?.().catch(()=>{})}
 function askStart(){
   const n=new Date(),y=n.getFullYear(),a=[`${y+1}년 1월 1일부터`,()=>begin(`${y+1}-01-01`)],b=[`올해 1월 1일부터`,()=>begin(`${y}-01-01`)],c=['오늘부터 1일차로',()=>begin(iso(n))];
@@ -762,10 +796,93 @@ function askStart(){
 }
 const setup=()=>chooseWay(askStart,null);
 const backupFile=()=>new File([JSON.stringify({app:'mcheyne',saved:new Date().toISOString(),...S})],`맥체인_백업_${iso(new Date())}.json`,{type:'application/json'});
+/* ── 통독 기록과 축하 ── */
+const esc=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const newId=()=>Math.max(Date.now(),...S.wins.map(w=>w.id+1));
+const winSum=()=>S.wins.reduce((a,w)=>a+w.n,0);
+const wayText=()=>S.way==='seq'?'창세기부터 순서대로':wayName();
+function checkWin(){
+  const[c,t]=total();if(c<t-1e-6||(S.won&&S.won.t>=t))return null;
+  const d=iso(new Date()),old=S.won&&S.wins.find(w=>w.id===S.won.id);
+  // 3장으로 완독한 뒤 4장으로 바꿔 마저 읽은 경우는 같은 회독이므로 기록을 새로 만들지 않고 고침
+  const w=old||{id:newId(),n:1};Object.assign(w,{y:+d.slice(0,4),d,m:wayText()});if(!old)S.wins.push(w);
+  S.won={t,id:w.id};return w;
+}
+/* 백업을 불러와도 통독 기록은 지워지지 않게 양쪽을 합침 */
+function joinWins(a,b){
+  const o=a.map(w=>({...w}));
+  for(const w of b){if(o.some(x=>x.id===w.id))continue;const same=!w.d&&o.find(x=>!x.d&&x.y===w.y&&x.m===w.m);if(same)same.n=Math.max(same.n,w.n);else o.push({...w})}
+  return o;
+}
+function drawWins(){
+  const n=winSum();
+  $('wsum').textContent=n?`지금까지 통독 ${n}회`:'완독하면 그해가 자동으로 기록됩니다. 앱을 쓰기 전에 통독한 해도 체크할 수 있어요.';
+  $('wlist').innerHTML=[...S.wins].sort((a,b)=>b.y-a.y||(b.d||'').localeCompare(a.d||'')).map(w=>`<div class="snap"><span><b>${w.y}년${w.n>1?` · ${w.n}회`:''}</b> <span class="sub">${[w.d?`${kd(parse(w.d))} 완독`:'',esc(w.m)].filter(Boolean).join(' · ')}</span></span><button data-win="${w.id}">수정</button></div>`).join('');
+  $('snd').textContent=`축하 소리: ${sound()?'켜짐':'꺼짐'}`;$('snd').setAttribute('aria-pressed',sound());
+}
+let yspan=24,rid=null;
+function drawYears(){
+  const y=new Date().getFullYear();
+  $('ygrid').innerHTML=Array.from({length:yspan},(_,i)=>y-i).filter(v=>v>=1900).map(v=>{const n=S.wins.filter(w=>w.y===v).reduce((a,w)=>a+w.n,0);return`<button data-year="${v}" aria-pressed="${n>0}">${v}<small>${n?n+'회':'&nbsp;'}</small></button>`}).join('');
+  $('ymore').hidden=yspan>=96;
+}
+function tapYear(y){
+  const l=S.wins.filter(w=>w.y===y),plain=l.find(w=>!w.d&&w.n===1&&!w.m);
+  if(plain)S.wins=S.wins.filter(w=>w!==plain);
+  else if(l.length){$('yrs').close();return editWin(l[0].id)} // 완독일·메모가 있는 기록은 실수로 지워지지 않게
+  else S.wins.push({id:newId(),y,n:1,d:null,m:''});
+  store();drawYears();drawWins();
+}
+function editWin(id){const w=S.wins.find(x=>x.id===id);if(!w)return;rid=id;$('ry').value=w.y;$('rn').value=w.n;$('rm').value=w.m;$('rerr').textContent='';$('rec').showModal()}
+$('yopen').onclick=()=>{yspan=24;drawYears();$('yrs').showModal()};
+$('ymore').onclick=()=>{yspan+=24;drawYears()};
+$('yclose').onclick=()=>$('yrs').close();$('rclose').onclick=()=>$('rec').close();
+$('rsave').onclick=()=>{
+  const w=S.wins.find(x=>x.id===rid),y=+$('ry').value,n=+$('rn').value;
+  if(!okYear(y)||!okTimes(n)){$('rerr').textContent='연도는 1900~2200, 횟수는 1~99 사이로 넣어 주세요.';return}
+  Object.assign(w,{y,n,m:$('rm').value.trim()});store();drawWins();$('rec').close();
+};
+$('rdel').onclick=()=>{const old=S.wins,w=old.find(x=>x.id===rid);S.wins=old.filter(x=>x!==w);store();drawWins();$('rec').close();toast(`${w.y}년 통독 기록을 지웠습니다.`,()=>{S.wins=old;store();drawWins()})};
+const sound=()=>{try{return localStorage.getItem('mcheyne-sound')!=='0'}catch{return true}};
+$('snd').onclick=()=>{try{localStorage.setItem('mcheyne-sound',sound()?'0':'1')}catch{}drawWins()};
+$('wtest').onclick=()=>celebrate(null);
+function celebrate(w,back){ // w가 없으면 미리보기
+  const n=winSum(),btn=(t,f,main)=>{const b=document.createElement('button');b.className='btn'+(main?' main':'');b.textContent=t;b.onclick=()=>{$('win').close();f?.()};return b};
+  $('wp').textContent=w?`${w.y}년 ${kd(parse(w.d))}\n말씀과 함께한 여정을 축하합니다.\n${n>1?`통산 ${n}번째 통독`:'첫 번째 통독'}으로 기록했습니다.`:'미리보기입니다. 기록에는 남지 않아요.\n완독하는 순간 이 화면이 나옵니다.';
+  $('wp').style.whiteSpace='pre-line';
+  $('wopts').replaceChildren(btn('닫기',null,true),...(w?[btn('새 회독 시작',()=>$('reset').click())]:[btn('다시 터뜨리기',()=>celebrate(null))]),...(back?[btn('잘못 눌렀어요 (되돌리기)',back)]:[]));
+  if(!$('win').open)$('win').showModal();
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)confetti();
+  if(sound())fanfare();
+}
+function confetti(){
+  const cv=$('conf'),x=cv.getContext('2d'),r=Math.min(2,devicePixelRatio||1),w=innerWidth,h=innerHeight;cv.width=w*r;cv.height=h*r;x.setTransform(r,0,0,r,0,0);
+  const col=['#f0bf57','#ffffff','#ff7d9c','#7fd1c7','#ffe3a3'],ps=[];
+  const burst=(px,py,a,n)=>{for(let i=0;i<n;i++){const t=a+(Math.random()-.5)*1.1,v=(.55+Math.random()*.75)*Math.sqrt(h)*.62;ps.push({x:px,y:py,vx:Math.cos(t)*v,vy:Math.sin(t)*v,s:5+Math.random()*7,a:Math.random()*6,va:(Math.random()-.5)*.35,c:col[i%5]})}};
+  burst(0,h*.85,-1.05,70);burst(w,h*.85,-2.09,70);
+  const t0=performance.now();let last=t0,second=false;
+  const step=t=>{
+    if(!$('win').open)return x.clearRect(0,0,w,h);
+    const k=Math.min(3,(t-last)/16.7);last=t;if(!second&&t-t0>900){second=true;burst(w/2,h*.3,-1.57,80)}
+    x.clearRect(0,0,w,h);let live=0;
+    for(const p of ps){p.vy+=.34*k;p.vx*=.985;p.vy=Math.min(p.vy,5.5);p.x+=p.vx*k;p.y+=p.vy*k;p.a+=p.va*k;if(p.y<h+20){live++;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s*.3*Math.abs(Math.cos(p.a)),p.s,p.s*.6*Math.abs(Math.cos(p.a))+1);x.restore()}}
+    if((live||!second)&&t-t0<9000)requestAnimationFrame(step);else x.clearRect(0,0,w,h);
+  };requestAnimationFrame(step);
+}
+let ac;
+function fanfare(){
+  try{
+    ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+    const t=ac.currentTime+.05,f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.value=2600;g.gain.value=.16;f.connect(g);g.connect(ac.destination);
+    const note=(at,hz,len)=>{const o=ac.createOscillator(),e=ac.createGain();o.type='sawtooth';o.frequency.value=hz;e.gain.setValueAtTime(0,t+at);e.gain.linearRampToValueAtTime(1,t+at+.02);e.gain.setValueAtTime(.8,t+at+len*.7);e.gain.linearRampToValueAtTime(0,t+at+len);o.connect(e);e.connect(f);o.start(t+at);o.stop(t+at+len+.02)};
+    [[0,392,.13],[.15,392,.13],[.3,392,.13],[.45,523,.35],[.45,330,.35],[.85,659,.2],[.85,392,.2],[1.08,784,1.1],[1.08,523,1.1],[1.08,659,1.1],[1.08,262,1.1]].forEach(n=>note(...n));
+  }catch{}
+}
+
 /* ── 자동 백업: 앱 안에 최근 3개 + (지원되면) 고른 폴더에 파일 3개 ── */
 const AKEY='mcheyne-auto', KEEP=3, FRE=/^맥체인_자동백업_\d{4}-\d\d-\d\d\.json$/;
 const count=s=>[s.A,s.B].reduce((a,x)=>a+x.filter((v,h)=>v===ALL[h]).length,0);
-const sig=s=>JSON.stringify([s.way,s.per,s.start,s.A,s.B]);
+const sig=s=>JSON.stringify([s.way,s.per,s.start,s.A,s.B,s.wins]);
 let AU={every:7,snaps:[],fdate:null,fname:null},dir=null,ferr='',autoT,busy=false;
 const autoLoad=()=>{try{const o=JSON.parse(localStorage.getItem(AKEY));if(o)AU={every:[0,1,7].includes(o.every)?o.every:7,snaps:(Array.isArray(o.snaps)?o.snaps:[]).map(x=>({d:x?.d,s:clean(x?.s)})).filter(x=>okDate(x.d||'')&&x.s).slice(0,KEEP),fdate:okDate(o.fdate||'')?o.fdate:null,fname:typeof o.fname==='string'?o.fname:null}}catch{}};
 const autoStore=()=>{try{localStorage.setItem(AKEY,JSON.stringify(AU))}catch{}};
@@ -825,6 +942,8 @@ document.addEventListener('click',e=>{
     if(upto)return change(()=>{for(let x=book.s;x<=h;x++)S[P][x]=ALL[x]},`${book.name} 1–${k+1}${sf} 읽음`);
     return change(()=>{S[P][h]=S[P][h]===ALL[h]?0:ALL[h]});
   }
+  if(d.year)return tapYear(+d.year);
+  if(d.win)return editWin(+d.win);
   if(d.every){AU.every=+d.every;autoStore();if(!AU.every)$('fwarn').hidden=true;drawAuto();return void auto()}
   if(d.snap){const x=AU.snaps[d.snap];return ask('이 백업으로 되돌릴까요?',`${x.d} 백업: ${count(x.s).toLocaleString()}장 읽음\n현재: ${count(S).toLocaleString()}장 읽음`,[['되돌리기',()=>replaceWith(clean(JSON.parse(JSON.stringify(x.s))),`${x.d} 백업으로 되돌렸습니다.`)]],'취소')}
   if(d.tab){tab=d.tab;linger.clear();drawList();scrollTo(0,0);return toNow()}
@@ -843,7 +962,7 @@ $('ball').onclick=()=>{const b=book,P=pass,on=inBook(b,P)>=b.n-1e-6;change(()=>{
 $('prev').onclick=()=>{cur--;drawToday()};$('next').onclick=()=>{cur++;drawToday()};
 $('all').onclick=()=>setDay(cur,!isDay(cur));
 $('nextday').onclick=()=>{cur++;drawToday()};
-$('clear').onclick=()=>ask('읽음 표시를 모두 해제할까요?',`지금까지 읽은 ${num(total()[0])}장이 모두 안읽음으로 바뀝니다. 읽기 방식과 시작일은 그대로입니다.`,[['전체 해제',()=>change(()=>{S.A=zero();S.B=zero()},'전체 해제했습니다.')]],'취소');
+$('clear').onclick=()=>ask('읽음 표시를 모두 해제할까요?',`지금까지 읽은 ${num(total()[0])}장이 모두 안읽음으로 바뀝니다. 읽기 방식과 시작일은 그대로입니다.`,[['전체 해제',()=>change(()=>{S.A=zero();S.B=zero();S.won=null},'전체 해제했습니다.')]],'취소');
 $('toast').lastChild.onclick=()=>{$('toast').hidden=true;undo?.()};
 $('start').onchange=e=>{if(okDate(e.target.value)){S.start=e.target.value;store();calendar();render();toast('시작일을 바꿨습니다.')}else e.target.value=S.start||''};
 $('save').onclick=()=>{const f=backupFile(),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);mark();toast('백업 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요.')};
@@ -851,7 +970,7 @@ $('save').onclick=()=>{const f=backupFile(),a=document.createElement('a');a.href
 const shareFile=()=>{const f=backupFile();return new File([f],f.name.replace('.json','.txt'),{type:'text/plain'})};
 try{$('share').hidden=!navigator.canShare?.({files:[shareFile()]})}catch{}
 $('share').onclick=()=>navigator.share({files:[shareFile()],title:'맥체인 백업'}).then(mark,()=>{});
-function replaceWith(n,m){const old=S,put=x=>{S=x;store();calendar();go('more')};put(n);toast(m,()=>put(old))}
+function replaceWith(n,m){const old=S;n.wins=joinWins(n.wins,S.wins);const put=x=>{S=x;store();calendar();go('more')};put(n);toast(m,()=>put(old))}
 $('load').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;let o=null;
@@ -862,7 +981,7 @@ $('file').onchange=async e=>{
     ['백업으로 바꾸기',()=>replaceWith(o,'백업으로 바꿨습니다.')],
     ['현재 기록과 합치기',()=>{const n=clean(JSON.parse(JSON.stringify(S)));for(const p of['A','B'])n[p]=n[p].map((x,h)=>x|o[p][h]);replaceWith(n,'두 기록을 합쳤습니다.')}]],'취소');
 };
-$('reset').onclick=()=>ask('새 회독을 시작할까요?','지금의 읽음 표시가 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',[['비우고 새로 시작',()=>{const[c,t]=total();if(S.start)S.hist.push({start:S.start,end:iso(new Date()),count:Math.round(c),total:t});S.A=zero();S.B=zero();store();setup()}]],'취소');
+$('reset').onclick=()=>ask('새 회독을 시작할까요?','지금의 읽음 표시가 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',[['비우고 새로 시작',()=>{const[c,t]=total();if(S.start)S.hist.push({start:S.start,end:iso(new Date()),count:Math.round(c),total:t});S.A=zero();S.B=zero();S.won=null;store();setup()}]],'취소');
 addEventListener('storage',e=>{if(e.key===AKEY)autoLoad();if(e.key===KEY){S=read()||blank();calendar();render()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(iso(new Date())!==t0){const was=cur===Math.max(0,today);calendar();if(was)cur=Math.max(0,today);render()}auto()});
 /* ── 마지막에 보던 곳: 이 단말기에만 기억 ── */
