@@ -1,6 +1,6 @@
 // 오프라인에서도 열리도록 캐시 (네트워크 우선, 3초 안에 안 되면 캐시)
-const C = 'mcheyne-v2';
-const FILES = ['./', './index.html', './manifest.webmanifest', './bible-192.png', './bible-512.png'];
+const C = 'mcheyne-v3';
+const FILES = ['./', './index.html', './app.webmanifest', './logo-192.png', './logo-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   // 같은 주소를 쓰는 다른 앱의 캐시는 건드리지 않음
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(C);
     try {
-      const r = await Promise.race([fetch(e.request), new Promise((_, rej) => setTimeout(rej, 3000))]);
+      const r = await Promise.race([fetch(e.request, { cache: 'no-cache' }), new Promise((_, rej) => setTimeout(rej, 3000))]);
       if (r.ok) c.put(e.request, r.clone());
       return r;
     } catch {
